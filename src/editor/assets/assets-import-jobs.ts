@@ -4,6 +4,7 @@ import { importRequest } from '@/editor-api/assets/import-model';
 editor.once('load', () => {
     if (config.selfhost?.modelPipeline !== 'worker-v1') return;
     const notified = new Set<string>();
+    let seeded = false;
     let pending = false;
     let jobs = [];
     let olderJobs = [];
@@ -64,14 +65,14 @@ editor.once('load', () => {
             const summary = response.summary;
             editor.call('status:job', 'asset-import:summary', summary.active ? summary.progress : undefined, 'running', summary.active, summary.queued);
             for (const job of response.jobs) {
-                if (['complete', 'failed', 'cancelled'].includes(job.status)) {
-                    if (job.status === 'failed' && !notified.has(job.id)) {
+                if (job.status === 'failed' && !notified.has(job.id)) {
+                    if (seeded) {
                         editor.call('status:error', `Asset import failed: ${job.error || 'Unknown conversion error'}`);
-                        notified.add(job.id);
                     }
-                    continue;
+                    notified.add(job.id);
                 }
             }
+            seeded = true;
         } catch (error) {
             if (error && typeof error === 'object' && 'status' in error && error.status === 401) {
                 clearInterval(timer);
