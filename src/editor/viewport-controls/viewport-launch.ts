@@ -69,19 +69,24 @@ editor.once('load', () => {
     ) => {
         let url = config.url.launch + config.scene.id;
 
-        const query = [`branchId=${encodeURIComponent(config.self.branch.id)}`];
+        const query: string[] = [];
         const params = new URLSearchParams(location.search);
+        const masterBranch = config.project?.masterBranch;
 
-        if (launchOptions.forceWebGl1) {
-            query.push('device=webgl1');
-        } else if (deviceOptions.webgpu) {
-            query.push('device=webgpu');
-        } else if (deviceOptions.webgl2) {
-            query.push('device=webgl2');
-        } else if (deviceOptions.webgl1) {
-            query.push('device=webgl1');
-        } else {
-            query.push('device=webgl2');
+        if (config.self.branch.id && config.self.branch.id !== masterBranch) {
+            query.push(`branchId=${encodeURIComponent(config.self.branch.id)}`);
+        }
+
+        const device = launchOptions.forceWebGl1
+            ? 'webgl1'
+            : deviceOptions.webgpu
+                ? 'webgpu'
+                : deviceOptions.webgl1
+                    ? 'webgl1'
+                    : 'webgl2';
+
+        if (device !== 'webgl2') {
+            query.push(`device=${device}`);
         }
 
         if (launchOptions.profiler) {
@@ -111,16 +116,24 @@ editor.once('load', () => {
             query.push(`mcp_port=${editor.call('mcp:port')}`);
         }
 
+        const defaultEngineVersion = config.engineVersions?.current?.version || ENGINE_V1_VERSION;
         if (params.has('use_local_engine')) {
             query.push(`use_local_engine=${params.get('use_local_engine')}`);
         } else if (releaseCandidate && launchOptions.releaseCandidate) {
-            query.push(`version=${releaseCandidate}`);
+            if (releaseCandidate !== defaultEngineVersion) {
+                query.push(`version=${releaseCandidate}`);
+            }
         } else if (launchOptions.force) {
-            query.push(`version=${ENGINE_V1_VERSION}`);
+            if (ENGINE_V1_VERSION !== defaultEngineVersion) {
+                query.push(`version=${ENGINE_V1_VERSION}`);
+            }
         } else {
             const engineVersion = editor.call('settings:session').get('engineVersion');
             if (engineVersion && engineVersion !== 'current') {
-                query.push(`version=${config.engineVersions[engineVersion].version}`);
+                const selectedVersion = config.engineVersions[engineVersion]?.version;
+                if (selectedVersion && selectedVersion !== defaultEngineVersion) {
+                    query.push(`version=${selectedVersion}`);
+                }
             }
         }
 

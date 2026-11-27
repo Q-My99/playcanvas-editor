@@ -1,8 +1,11 @@
 import { Button, Container, Divider, Label, Panel, Progress, TextInput } from '@playcanvas/pcui';
+import { version as engineVersion } from 'playcanvas';
 
 import { tooltip, tooltipSimpleItem } from '@/common/tooltips';
 import { countToHuman, frameLimiter } from '@/common/utils';
 import { config } from '@/editor/config';
+
+import { version as editorVersion } from '../../../package.json';
 
 const LOCALSTORAGE_KEY = 'playcanvas-editor-latest-release-notes';
 
@@ -284,6 +287,8 @@ const createHeader = () => {
 };
 
 export const createConsolePanel = () => {
+    console.info(`PlayCanvas Server v${config.version} | Editor v${editorVersion} | Engine v${engineVersion}`);
+
     const consolePanel = new Panel({
         id: 'layout-console',
         headerText: 'CONSOLE',

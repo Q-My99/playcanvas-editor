@@ -428,11 +428,6 @@ editor.once('load', () => {
                         icon: 'E138',
                         shortcut: formatShortcut(`${ctrl}+Space`),
                         onSelect: () => editor.call('help:howdoi')
-                    },
-                    {
-                        text: 'Reset Tips',
-                        icon: 'E138',
-                        onSelect: () => editor.call('editor:tips:reset')
                     }
                 ]
             }

@@ -445,10 +445,6 @@ import './help/controls';
 import './help/howdoi';
 import './help/howdoi-popup';
 import './help/howdoi-load';
-import './help/demo-project';
-
-import './guides/guide-bubbles';
-import './guides/guide-intro';
 
 // Template migrations
 import './templates/migrations/fix-corrupted-instances';

@@ -1,3 +1,5 @@
+import { config } from '@/launch/config';
+
 editor.once('load', () => {
     const tooltips = document.createElement('div');
     tooltips.id = 'application-tooltips';
@@ -24,7 +26,12 @@ editor.once('load', () => {
 
     // display engine version popup
     const params = new URLSearchParams(location.search);
-    if (params.get('use_local_engine') || params.get('tag') || params.get('version')) {
+    const defaultEngineVersion = config.engineVersions?.current?.version || '1.77.0';
+    if (
+        params.get('use_local_engine') ||
+        params.get('tag') ||
+        (pc.version && pc.version !== defaultEngineVersion)
+    ) {
         showTooltipMessage(`You are currently using engine version: ${pc.version}`);
     }
     const deviceType = params.get('device');
@@ -67,7 +74,7 @@ editor.once('load', () => {
             showTooltipMessage(
                 `${nameMap[currentDeviceType]} graphics device not supported. You are currently using the graphics device: ${nameMap[actualDeviceType]}`
             );
-        } else if (paramDeviceType !== pc.DEVICETYPE_NULL) {
+        } else if (actualDeviceType !== pc.DEVICETYPE_WEBGL2) {
             showTooltipMessage(`You are currently using the graphics device: ${nameMap[actualDeviceType]}`);
         }
     });

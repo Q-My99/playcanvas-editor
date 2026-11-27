@@ -80,23 +80,6 @@ editor.once('load', () => {
         positionWidget();
     });
 
-    // bubble that appears after closing the widget for the first time
-    const bubble = () => {
-        const b = editor.call(
-            'guide:bubble',
-            'Get more help when you need it',
-            'Click here to bring back the help widget whenever you want.',
-            40,
-            '',
-            'bottom',
-            editor.call('layout.toolbar')
-        );
-
-        b.style.top = '';
-        b.style.bottom = '130px';
-        return b;
-    };
-
     // events when panel is hidden
     panel.on('hide', () => {
         editor.emit('help:howdoi:close');
@@ -108,10 +91,6 @@ editor.once('load', () => {
 
         editor.unbind('scene:name', positionWidget);
         editor.unbind('viewport:resize', positionWidget);
-
-        if (!config.self.flags.tips.howdoi) {
-            editor.call('guide:bubble:show', 'howdoi', bubble, 200, true);
-        }
     });
 
     // open / close panel depending on settings

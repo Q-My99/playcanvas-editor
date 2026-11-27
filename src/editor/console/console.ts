@@ -5,6 +5,8 @@ import { formatter as f } from '@/common/utils';
 import { WorkerClient } from '@/core/worker/worker-client';
 import { config } from '@/editor/config';
 
+import { version as editorVersion } from '../../../package.json';
+
 editor.on('load', () => {
     // create worker
     const workerClient = new WorkerClient(`${config.url.frontend}js/console.worker.js`);
@@ -179,6 +181,8 @@ editor.on('load', () => {
         });
     });
 
+    const serverMsg = `PlayCanvas Server v${config.version}`;
+    const editorMsg = `PlayCanvas Editor v${editorVersion}`;
     const engineMsg = `Powered by PlayCanvas Engine v${version}`;
     const engineLink = () => {
         window.open(`https://github.com/playcanvas/engine/releases/tag/v${version}`, '_blank');
@@ -187,9 +191,13 @@ editor.on('load', () => {
         // log editor start
         editor.call('console:log', undefined, '===== EDITOR START =====');
 
+        editor.call('console:log', serverMsg);
+        editor.call('console:log', editorMsg);
         // log engine version
         editor.call('console:log', engineMsg, engineLink);
     } else {
+        editor.call('layout:console:add', Date.now(), 'info', serverMsg);
+        editor.call('layout:console:add', Date.now(), 'info', editorMsg);
         // log engine version
         editor.call('layout:console:add', Date.now(), 'info', engineMsg, engineLink);
 
