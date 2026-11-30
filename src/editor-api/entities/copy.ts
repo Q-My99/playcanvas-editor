@@ -5,34 +5,32 @@ import { utils } from '../utils';
 let ASSET_PATHS: string[] = null;
 
 /**
- * Stores asset paths in the assets dictionary by converting the array of
- * folder ids to an array of folder names.
+ * 将资产 ID 对应的目录路径与名称存入剪贴板索引，供跨项目粘贴时按路径匹配
  *
- * @param assetIds - The asset ids
- * @param assets - The assets dictionary
+ * @param assetIds - 单个或数组形式的资产 ID
+ * @param assets - 剪贴板中的资产路径索引字典
  */
-function storeAssetPaths(assetIds: number[], assets: Record<number, any>) {
-    if (!Array.isArray(assetIds)) {
-        assetIds = [assetIds];
-    }
+function storeAssetPaths(assetIds: unknown, assets: Record<number, any>) {
+    const list = Array.isArray(assetIds) ? assetIds : [assetIds];
 
-    for (let i = 0; i < assetIds.length; i++) {
-        const assetId = assetIds[i];
-        if (!assetId || assets[assetId]) {
+    for (let i = 0; i < list.length; i++) {
+        const assetId = list[i];
+        if (!assetId || assets[assetId as number]) {
             continue;
         }
 
-        const asset = api.assets.get(assetId);
+        const asset = api.assets.get(assetId as number);
         if (!asset) {
-            return;
+            // 某个资产已丢失时跳过该项，继续处理数组中的其余资产引用
+            continue;
         }
 
         const parts = [];
 
         const path = asset.get('path');
         if (path && path.length) {
-            for (let i = 0; i < path.length; i++) {
-                const pathId = path[i];
+            for (let j = 0; j < path.length; j++) {
+                const pathId = path[j];
                 const a = api.assets.get(pathId);
                 if (!a) {
                     continue;
@@ -44,7 +42,7 @@ function storeAssetPaths(assetIds: number[], assets: Record<number, any>) {
 
         parts.push(asset.get('name'));
 
-        assets[assetId] = {
+        assets[assetId as number] = {
             path: parts,
             type: asset.get('type')
         };
@@ -52,14 +50,48 @@ function storeAssetPaths(assetIds: number[], assets: Record<number, any>) {
 }
 
 /**
- * Gathers all asset dependencies for this entity
+ * 递归收集脚本属性（含多层嵌套 json schema）引用的资产路径
+ */
+function collectScriptAttrAssets(attrDef: any, value: any, assets: Record<number, any>, depth = 0) {
+    if (depth > 64 || value === null || value === undefined || !attrDef) {
+        return;
+    }
+
+    if (attrDef.array) {
+        if (!Array.isArray(value)) {
+            return;
+        }
+        const elementDef = { ...attrDef, array: false };
+        for (let i = 0; i < value.length; i++) {
+            collectScriptAttrAssets(elementDef, value[i], assets, depth + 1);
+        }
+        return;
+    }
+
+    if (attrDef.type === 'asset') {
+        storeAssetPaths(value, assets);
+    } else if (attrDef.type === 'json' && Array.isArray(attrDef.schema) && typeof value === 'object') {
+        for (let i = 0; i < attrDef.schema.length; i++) {
+            const field = attrDef.schema[i];
+            if (field && Object.prototype.hasOwnProperty.call(value, field.name)) {
+                collectScriptAttrAssets(field, value[field.name], assets, depth + 1);
+            }
+        }
+    }
+}
+
+/**
+ * 收集实体及其子孙的层级数据与资产路径索引
  *
- * @param entity - The entity
- * @param data - The helper data
+ * @param entity - 目标实体
+ * @param data - 剪贴板数据容器
  */
 function gatherDependencies(entity: Entity, data: Record<string, any>) {
+    if (!entity) {
+        return;
+    }
+
     if (!ASSET_PATHS) {
-        // get asset paths for all components
         ASSET_PATHS = [];
         api.schema.components.list().forEach((component: string) => {
             const paths = api.schema.components.getFieldsOfType(component, 'asset');
@@ -69,14 +101,19 @@ function gatherDependencies(entity: Entity, data: Record<string, any>) {
         });
     }
 
-    // store entity json
+    // 保存实体快照 JSON
     const resourceId = entity.get('resource_id');
     if (!data.hierarchy[resourceId]) {
         data.hierarchy[resourceId] = entity.json();
     }
 
-    // gather all asset references from the entity
-    // and store their path + name
+    // 记录模板实例关联的模板资产路径
+    const templateId = entity.get('template_id');
+    if (templateId) {
+        storeAssetPaths(templateId, data.assets);
+    }
+
+    // 收集所有组件声明的资产引用
     for (let i = 0; i < ASSET_PATHS.length; i++) {
         const path = ASSET_PATHS[i];
         utils.expandPath(entity, path, (entity, path) => {
@@ -85,16 +122,15 @@ function gatherDependencies(entity: Entity, data: Record<string, any>) {
         });
     }
 
-    // gather script attributes
+    // 收集脚本属性中的资产引用
     if (entity.has('components.script.scripts')) {
         const scripts = entity.get('components.script.scripts');
 
         if (scripts) {
-            // legacy scripts
             if (api.hasLegacyScripts) {
                 for (let i = 0; i < scripts.length; i++) {
                     const script = scripts[i];
-                    if (!script.attributes) {
+                    if (!script?.attributes) {
                         continue;
                     }
                     for (const name in script.attributes) {
@@ -115,7 +151,6 @@ function gatherDependencies(entity: Entity, data: Record<string, any>) {
                     }
                 }
             } else {
-                // scripts 2.0
                 for (const key in scripts) {
                     const scriptData = scripts[key];
                     if (!scriptData || !scriptData.attributes) {
@@ -127,7 +162,6 @@ function gatherDependencies(entity: Entity, data: Record<string, any>) {
                         continue;
                     }
 
-                    // search for asset script attributes in script asset
                     const assetData = asset.get(`data.scripts.${key}.attributes`);
                     if (!assetData) {
                         continue;
@@ -135,32 +169,11 @@ function gatherDependencies(entity: Entity, data: Record<string, any>) {
 
                     for (const name in assetData) {
                         const componentAttribute = scriptData.attributes[name];
-                        if (!componentAttribute) {
+                        if (componentAttribute === null || componentAttribute === undefined) {
                             continue;
                         }
 
-                        if (assetData[name].type === 'asset') {
-                            storeAssetPaths(componentAttribute, data.assets);
-                        } else if (assetData[name].type === 'json') {
-                            const schema = assetData[name].schema;
-                            if (Array.isArray(schema)) {
-                                for (let i = 0; i < schema.length; i++) {
-                                    const field = schema[i];
-                                    if (field.type === 'asset') {
-                                        if (Array.isArray(componentAttribute)) {
-                                            for (let i = 0; i < componentAttribute.length; i++) {
-                                                const attr = componentAttribute[i];
-                                                if (attr && attr[field.name]) {
-                                                    storeAssetPaths(attr[field.name], data.assets);
-                                                }
-                                            }
-                                        } else if (componentAttribute[field.name]) {
-                                            storeAssetPaths(componentAttribute[field.name], data.assets);
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        collectScriptAttrAssets(assetData[name], componentAttribute, data.assets);
                     }
                 }
             }
@@ -168,41 +181,44 @@ function gatherDependencies(entity: Entity, data: Record<string, any>) {
     }
 
     const children = entity.get('children');
-    for (let i = 0; i < children.length; i++) {
-        const child = children[i];
-        gatherDependencies(api.entities.get(child), data);
+    if (Array.isArray(children)) {
+        for (let i = 0; i < children.length; i++) {
+            const child = api.entities.get(children[i]);
+            if (child) {
+                gatherDependencies(child, data);
+            }
+        }
     }
 }
 
-// Sorts entities by their index in their parent's children list
+/** 按父节点 children 中的下标排序，预先缓存索引避免 O(C^2) 查找 */
 function sortEntities(entities: Entity[]) {
-    entities.sort((a: Entity, b: Entity) => {
-        let parentA = a.get('parent');
-        if (!parentA) {
+    if (entities.length <= 1) {
+        return;
+    }
+
+    const indexByParent = new Map<string, Map<string, number>>();
+    const getIndex = (entity: Entity): number => {
+        const parentId = entity.get('parent');
+        if (!parentId) {
             return -1;
         }
-
-        parentA = api.entities.get(parentA);
-        if (!parentA) {
-            return -1;
+        let childMap = indexByParent.get(parentId);
+        if (!childMap) {
+            childMap = new Map<string, number>();
+            const parent = api.entities.get(parentId);
+            const children = parent?.get('children');
+            if (Array.isArray(children)) {
+                for (let i = 0; i < children.length; i++) {
+                    childMap.set(children[i], i);
+                }
+            }
+            indexByParent.set(parentId, childMap);
         }
+        return childMap.get(entity.get('resource_id')) ?? -1;
+    };
 
-        const indA = parentA.get('children').indexOf(a.get('resource_id'));
-
-        let parentB = b.get('parent');
-        if (!parentB) {
-            return 1;
-        }
-
-        parentB = api.entities.get(parentB);
-        if (!parentB) {
-            return -1;
-        }
-
-        const indB = parentB.get('children').indexOf(b.get('resource_id'));
-
-        return indA - indB;
-    });
+    entities.sort((a: Entity, b: Entity) => getIndex(a) - getIndex(b));
 }
 
 /**
@@ -249,22 +265,17 @@ function copyEntities(entities: Entity[]) {
             p = p.parent;
         }
 
-        // if parent is also selected then skip child
-        // and only add parent to copied entities
+        // 若祖先节点已被选中则跳过子节点，避免重复收集
         if (isParentSelected) {
-            // remove entity from selection
-            // since its parent is selected
             delete selection[e.get('resource_id')];
             continue;
         }
 
-        // add entity to clipboard if not already added as a child of
-        // a higher level entity
         gatherDependencies(e, data);
     }
 
     for (const key in selection) {
-        // set parent of each copied entity to null
+        // 顶层复制实体的 parent 置为 null，粘贴时挂到目标父节点下
         if (data.hierarchy[key]) {
             data.hierarchy[key].parent = null;
         }

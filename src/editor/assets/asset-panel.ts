@@ -875,9 +875,9 @@ class AssetPanel extends Panel {
             return;
         }
 
-        // The self-hosted menu/keyboard action preserves complete folder trees;
-        // explicit flatten requests to assets:paste remain a separate API choice.
-        const preserveFolders = config.selfhost?.assetTree === 'generation-v1' ? true : keepFolderStructure;
+        // Ctrl+V 直接放到当前目录，Ctrl+Shift+V 保留源项目目录结构
+        const preserveFolders = config.selfhost?.assetTree === 'generation-v1' ?
+            keepFolderStructure === true : keepFolderStructure;
         editor.call('assets:paste', this.currentFolder, preserveFolders);
     }
 

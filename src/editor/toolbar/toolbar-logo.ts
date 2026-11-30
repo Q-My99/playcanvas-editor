@@ -2,7 +2,6 @@ import { Button, Menu } from '@playcanvas/pcui';
 
 import { TooltipHandle } from '@/common/tooltips';
 import { formatShortcut } from '@/common/utils';
-import { config } from '@/editor/config';
 
 editor.once('load', () => {
     const root = editor.call('layout.root');
@@ -149,8 +148,7 @@ editor.once('load', () => {
                         icon: 'E348',
                         shortcut: formatShortcut(`${ctrl}+V`),
                         onIsEnabled: function () {
-                            this.text = config.selfhost?.assetTree === 'generation-v1' && isAssetSelected() ?
-                                'Paste (keep folders)' : 'Paste';
+                            this.text = 'Paste';
                             if (!hasWriteAccess()) {
                                 return false;
                             }
@@ -183,8 +181,7 @@ editor.once('load', () => {
                             if (isEntitySelected()) {
                                 editor.call('entities:paste', items[0]);
                             } else if (isAssetSelected()) {
-                                const keepFolderStructure = config.selfhost?.assetTree === 'generation-v1' ?
-                                    true : mouseEvt?.shiftKey;
+                                const keepFolderStructure = Boolean(mouseEvt?.shiftKey);
                                 editor.call('assets:paste', items[0], keepFolderStructure);
                             }
                         }

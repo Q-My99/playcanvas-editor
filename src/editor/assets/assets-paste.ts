@@ -7,7 +7,7 @@ const CLIENT_PASTE_TYPES = new Set([...TEXT_TYPES, 'folder']);
 type PasteCallback = (error: string | null, response?: unknown) => void;
 type PasteClipboard = { projectId: unknown; branchId: unknown; assets: unknown };
 type PasteFolder = { get: (path: string) => unknown };
-type PasteResponse = { result: { id: number }[] };
+type PasteResponse = { result: { id: number }[]; mapping?: Record<string, number> };
 
 const businessId = (value: unknown): number | null => {
     if (
@@ -77,7 +77,7 @@ editor.once('load', () => {
             targetProjectId,
             targetBranchId,
             targetFolderId,
-            keepFolderStructure: keepFolderStructure !== false,
+            keepFolderStructure: keepFolderStructure === true,
             assets
         };
         const key = JSON.stringify({ ...data, assets: [...assets].sort() });
@@ -124,7 +124,9 @@ editor.once('load', () => {
             if (error) {
                 editor.call('status:error', error);
             } else if (response) {
-                const total = response.result.length;
+                const mappedCount = response.mapping && typeof response.mapping === 'object' ?
+                    Object.keys(response.mapping).length : 0;
+                const total = Math.max(response.result.length, mappedCount);
                 editor.call('status:text', `${total} asset${total > 1 ? 's' : ''} created`);
             }
             for (const done of operation.callbacks) {
@@ -141,6 +143,8 @@ editor.once('load', () => {
                 message = 'A source asset or destination folder no longer exists. Refresh and try again.';
             } else if (status === 409) {
                 message = 'The asset tree changed while pasting. Refresh and try again.';
+            } else if (status === 413) {
+                message = 'The selected assets and their dependencies exceed the paste size limit.';
             } else if (status === 422) {
                 if (!sameId(projectId, targetProjectId) || data.branchId !== targetBranchId) {
                     message = supportsCrossScopeCopy ?
