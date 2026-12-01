@@ -227,10 +227,11 @@ class Assets extends Events {
         asset: {
             branchId: string;
             id: string;
+            item_id?: string | number;
             source: boolean;
             status: string;
             type: any;
-            source_asset_id: string;
+            source_asset_id: string | number | null;
             createdAt: any;
         };
     }) {
@@ -249,12 +250,19 @@ class Assets extends Events {
             return;
         }
 
+        const parsedItemId = data.asset.item_id !== undefined && data.asset.item_id !== null
+            ? parseInt(String(data.asset.item_id), 10)
+            : uniqueId;
+        const parsedSourceAssetId = data.asset.source_asset_id !== undefined && data.asset.source_asset_id !== null
+            ? parseInt(String(data.asset.source_asset_id), 10)
+            : null;
+
         asset = new Asset({
-            id: uniqueId,
+            id: Number.isNaN(parsedItemId) ? uniqueId : parsedItemId,
             uniqueId: uniqueId,
             type: data.asset.type,
             source: data.asset.source,
-            source_asset_id: parseInt(data.asset.source_asset_id, 10),
+            source_asset_id: Number.isNaN(parsedSourceAssetId) ? null : parsedSourceAssetId,
             createdAt: data.asset.createdAt
         });
 

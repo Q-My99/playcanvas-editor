@@ -268,9 +268,20 @@ class Asset extends Events {
         }
 
         this._applyLocalChanges(() => {
+            // 先写入业务 id 与 type，避免 file / has_thumbnail 在前时用旧 uniqueId 拼出 404 URL
+            if (data.id !== undefined) {
+                this.set('id', data.id);
+            }
+            if (data.type !== undefined) {
+                this.set('type', data.type);
+            }
             for (const field in data) {
+                if (field === 'id' || field === 'type') {
+                    continue;
+                }
                 this.set(field, data[field]);
             }
+            this._resetThumbnailUrls();
         });
     }
 
@@ -309,9 +320,18 @@ class Asset extends Events {
                 }
 
                 this._applyLocalChanges(() => {
+                    // 先写入业务 id 与 type，防止文档字段顺序导致 file.url / thumbnails 误用 uniqueId
+                    this.set('id', data.id);
+                    if (data.type !== undefined) {
+                        this.set('type', data.type);
+                    }
                     for (const field in data) {
+                        if (field === 'id' || field === 'type') {
+                            continue;
+                        }
                         this.set(field, data[field]);
                     }
+                    this._resetThumbnailUrls();
                 });
 
                 resolve();

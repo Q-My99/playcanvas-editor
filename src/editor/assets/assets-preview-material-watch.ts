@@ -230,7 +230,8 @@ editor.once('load', () => {
                 materialAsset.on('load', onMaterialLoad, watch);
                 app.assets.load(materialAsset);
             } else {
-                app.assets.on(`add[${args.asset.get('id')}]`, onMaterialAdd, watch);
+                // PlayCanvas AssetRegistry 派发 add:<id>（冒号），修复实时新增材质未触发加载的问题
+                app.assets.on(`add:${args.asset.get('id')}`, onMaterialAdd, watch);
             }
         }
 
@@ -255,7 +256,7 @@ editor.once('load', () => {
             watch.autoLoadMaterial--;
 
             if (watch.autoLoadMaterial === 0) {
-                app.assets.off(`add[${asset.get('id')}]`, onMaterialAdd, watch);
+                app.assets.off(`add:${asset.get('id')}`, onMaterialAdd, watch);
                 const materialAsset = app.assets.get(asset.get('id'));
                 if (materialAsset) {
                     materialAsset.off('load', onMaterialLoad, watch);
